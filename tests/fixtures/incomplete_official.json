@@ -1,0 +1,9 @@
+{
+  "product": {"name": "Incomplete Equity ETF", "category": "US Large Blend", "expense_ratio": 0.002},
+  "index_methodology": {"methodology_transparent": false},
+  "holdings": {"count": 2, "coverage": 0.35, "items": [
+    {"ticker": "AAA", "name": "Alpha", "weight": 0.20, "earnings_yield": 0.05},
+    {"ticker": "BBB", "name": "Beta", "weight": 0.15, "earnings_yield": 0.04}
+  ]},
+  "sources": [{"name": "Unverified aggregator", "tier": "aggregator", "url": "https://example.com/aggregator", "retrieved_at": "2026-07-15", "fields": ["top holdings"]}]
+}

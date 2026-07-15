@@ -1,0 +1,16 @@
+{
+  "product": {"name": "Fixture QDII Equity ETF", "issuer": "Fixture QDII Manager", "category": "QDII US Equity", "benchmark": "Fixture Overseas Index", "aum": 3000000000, "expense_ratio": 0.006, "replication_method": "synthetic/full replication mix"},
+  "index_methodology": {"methodology_transparent": true, "weighting": "market capitalization", "rebalance_frequency": "quarterly", "annual_turnover": 0.10},
+  "holdings": {"as_of": "2026-07-12", "count": 2, "coverage": 0.75, "top10_weight": 0.75, "items": [
+    {"ticker": "AAA", "name": "Overseas One", "weight": 0.40, "earnings_yield": 0.05, "book_to_price": 0.25, "fcf_yield": 0.04, "dividend_yield": 0.01, "earnings_growth": 0.10, "revenue_growth": 0.09, "roe": 0.24, "roic": 0.18},
+    {"ticker": "BBB", "name": "Overseas Two", "weight": 0.35, "earnings_yield": 0.04, "book_to_price": 0.20, "fcf_yield": 0.03, "dividend_yield": 0.008, "earnings_growth": 0.12, "revenue_growth": 0.11, "roe": 0.26, "roic": 0.20}
+  ]},
+  "market": {"price": 1.2, "currency": "CNY", "price_cny": 1.2, "fx_to_cny": 1},
+  "implementation": {"bid_ask_spread": 0.004, "tracking_error": 0.025, "premium_discount": 0.03},
+  "valuation": {"scenario_assumptions": {
+    "bear": {"earnings_growth": 0.02, "target_multiple": 17, "dividend_yield": 0.01, "tracking_drag": 0.02},
+    "base": {"earnings_growth": 0.08, "target_multiple": 21, "dividend_yield": 0.01, "tracking_drag": 0.015},
+    "bull": {"earnings_growth": 0.12, "target_multiple": 25, "dividend_yield": 0.01, "tracking_drag": 0.01}
+  }},
+  "sources": [{"name": "Fixture QDII prospectus", "tier": "primary", "url": "https://example.com/qdii", "retrieved_at": "2026-07-15", "fields": ["product", "holdings", "methodology"]}]
+}

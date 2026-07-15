@@ -1,0 +1,17 @@
+{
+  "product": {"name": "Fixture Mainland ETF", "issuer": "Fixture Fund Manager", "category": "China Large Blend", "benchmark": "Fixture CSI Index", "aum": 20000000000, "expense_ratio": 0.0015, "replication_method": "full replication"},
+  "index_methodology": {"methodology_transparent": true, "weighting": "free-float market capitalization", "rebalance_frequency": "semiannual", "annual_turnover": 0.12},
+  "holdings": {"as_of": "2026-07-14", "count": 3, "coverage": 1.0, "top10_weight": 1.0, "items": [
+    {"ticker": "600001", "name": "CN One", "weight": 0.40, "earnings_yield": 0.08, "book_to_price": 0.45, "fcf_yield": 0.06, "dividend_yield": 0.03, "earnings_growth": 0.06, "revenue_growth": 0.05, "roe": 0.14, "roic": 0.10},
+    {"ticker": "000002", "name": "CN Two", "weight": 0.35, "earnings_yield": 0.07, "book_to_price": 0.40, "fcf_yield": 0.05, "dividend_yield": 0.025, "earnings_growth": 0.05, "revenue_growth": 0.04, "roe": 0.13, "roic": 0.09},
+    {"ticker": "300003", "name": "CN Three", "weight": 0.25, "earnings_yield": 0.06, "book_to_price": 0.35, "fcf_yield": 0.04, "dividend_yield": 0.02, "earnings_growth": 0.08, "revenue_growth": 0.07, "roe": 0.16, "roic": 0.12}
+  ]},
+  "market": {"price": 4, "currency": "CNY", "price_cny": 4, "fx_to_cny": 1},
+  "implementation": {"bid_ask_spread": 0.001, "tracking_error": 0.006, "premium_discount": -0.001},
+  "valuation": {"scenario_assumptions": {
+    "bear": {"earnings_growth": 0.00, "target_multiple": 10, "dividend_yield": 0.025, "tracking_drag": 0.002},
+    "base": {"earnings_growth": 0.05, "target_multiple": 14, "dividend_yield": 0.025, "tracking_drag": 0.001},
+    "bull": {"earnings_growth": 0.08, "target_multiple": 17, "dividend_yield": 0.025, "tracking_drag": 0.001}
+  }},
+  "sources": [{"name": "Fixture fund prospectus", "tier": "primary", "url": "https://example.com/cn", "retrieved_at": "2026-07-15", "fields": ["product", "holdings", "methodology"]}]
+}

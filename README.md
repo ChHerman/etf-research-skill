@@ -32,6 +32,10 @@ python .agents/skills/etf-research/scripts/etf_research.py compare \
   --tickers VOO SPY IVV --report-currency CNY \
   --official-data-dir /path/to/official-overlays
 
+python .agents/skills/etf-research/scripts/etf_research.py update \
+  --ticker 931139 --instrument index --market auto \
+  --official-data /path/to/931139-index-and-etfs.json
+
 python .agents/skills/etf-research/scripts/etf_research.py validate \
   --snapshot /path/to/snapshot.json
 ```
@@ -41,11 +45,14 @@ python .agents/skills/etf-research/scripts/etf_research.py validate \
 ## 数据纪律
 
 - 一手来源优先：基金公司、指数公司、交易所和监管文件
+- `primary`标签必须通过官方HTTPS域名角色校验，任意域名不能自我声明为一手来源
 - 关键字段用第二独立来源交叉验证，超过 1% 的差异必须解释
 - 负盈利成分必须进入总盈利口径，禁止简单平均成分股 PE
 - 穿透覆盖率低于 60% 时最多给出“观察”，不输出精确买入价
 - 指数吸引力与 ETF 实施质量分开评分
 - 只有精确跟踪、已上市、非杠杆且一手证据完整的 ETF 才进入推荐排名
+- ETF 正溢价超过 1% 时强制观察并取消精确价格带；“首选产品”不等于“当前可买”
+- 横向比较只在基准代码或经验证的基准法律全称一致时选赢家，同类别不等于可比
 
 ## 验证
 

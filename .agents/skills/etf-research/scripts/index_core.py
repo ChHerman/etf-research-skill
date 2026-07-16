@@ -7,6 +7,12 @@ from datetime import date
 from typing import Any, Iterable, Mapping, Sequence
 
 from etf_core import clamp, number
+from source_policy import (
+    FUND_EVIDENCE_ROLES,
+    INDEX_EVIDENCE_ROLES,
+    auditable_source,
+    verified_primary_source,
+)
 
 
 INDEX_SCHEMA_VERSION = "1.1"
@@ -24,6 +30,7 @@ ETF_IMPLEMENTATION_WEIGHTS = {
     "scale": 15,
     "structure_transparency": 10,
 }
+EXCESSIVE_PREMIUM_THRESHOLD = 0.01
 
 
 def _linear(value: Any, bad: float, good: float) -> float | None:
@@ -42,13 +49,7 @@ def _average(values: Iterable[float | None]) -> float:
 
 
 def _auditable_source(source: Mapping[str, Any]) -> bool:
-    return bool(
-        source.get("name")
-        and str(source.get("url") or "").startswith(("https://", "http://"))
-        and source.get("retrieved_at")
-        and isinstance(source.get("fields"), list)
-        and source.get("fields")
-    )
+    return auditable_source(source)
 
 
 def index_primary_evidence_complete(snapshot: Mapping[str, Any]) -> bool:
@@ -56,8 +57,7 @@ def index_primary_evidence_complete(snapshot: Mapping[str, Any]) -> bool:
         source
         for source in snapshot.get("sources", [])
         if isinstance(source, Mapping)
-        and source.get("tier") == "primary"
-        and _auditable_source(source)
+        and verified_primary_source(source, INDEX_EVIDENCE_ROLES)
     ]
     fields = " ".join(
         str(field).lower() for source in primary for field in source.get("fields", [])
@@ -75,8 +75,7 @@ def candidate_primary_evidence_complete(candidate: Mapping[str, Any]) -> bool:
         source
         for source in candidate.get("sources", [])
         if isinstance(source, Mapping)
-        and source.get("tier") == "primary"
-        and _auditable_source(source)
+        and verified_primary_source(source, FUND_EVIDENCE_ROLES)
     ]
     fields = " ".join(
         str(field).lower() for source in primary for field in source.get("fields", [])
@@ -128,6 +127,7 @@ def base_index_snapshot(code: str, market: str, report_currency: str) -> dict[st
             "opaque_methodology": True,
             "insufficient_coverage": True,
             "structural_defect": False,
+            "excessive_premium": False,
         },
         "sources": [],
         "audit": {"warnings": [], "field_conflicts": []},
@@ -209,6 +209,9 @@ def score_etf_candidate(candidate: Mapping[str, Any]) -> dict[str, Any]:
             [
                 _linear(implementation.get("bid_ask_spread"), 0.02, 0.001),
                 _linear(implementation.get("average_turnover"), 1_000_000, 100_000_000),
+                _linear(abs(number(implementation.get("premium_discount")) or 0.0), 0.03, 0.0)
+                if number(implementation.get("premium_discount")) is not None
+                else None,
             ]
         ),
         "scale": _average([_linear(product.get("aum"), 50_000_000, 5_000_000_000)]),
@@ -270,7 +273,12 @@ def rank_related_etfs(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             and not (tracking_error is not None and tracking_error > 0.05)
         )
         candidate["eligible"] = eligible
-        candidate["status"] = "合格候选" if eligible else "不进入推荐排名"
+        premium = number(implementation.get("premium_discount"))
+        candidate["status"] = (
+            "合格候选（当前溢价过高，仅观察）"
+            if eligible and premium is not None and premium > EXCESSIVE_PREMIUM_THRESHOLD
+            else "合格候选" if eligible else "不进入推荐排名"
+        )
         ranked.append(candidate)
     ranked.sort(key=lambda item: (bool(item.get("eligible")), number(item.get("score", {}).get("total")) or 0.0), reverse=True)
     eligible = [
@@ -298,6 +306,10 @@ def derive_index_action(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     expected = number(base.get("expected_return_annualized"))
     margin = number(base.get("safety_margin"))
     preferred = snapshot.get("etf_recommendation", {}).get("preferred") or {}
+    preferred_premium = number(preferred.get("implementation", {}).get("premium_discount"))
+    excessive_premium = bool(
+        preferred_premium is not None and preferred_premium > EXCESSIVE_PREMIUM_THRESHOLD
+    )
     preferred_price = number(preferred.get("market", {}).get("price"))
     current_multiple = number(base.get("current_multiple"))
     target_multiple = number(base.get("target_multiple"))
@@ -308,6 +320,7 @@ def derive_index_action(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         and confidence in {"medium", "high"}
         and index_primary_evidence_complete(snapshot)
         and preferred
+        and not excessive_premium
     )
 
     def result(rating: str, label: str, position: str, reason: str) -> dict[str, Any]:
@@ -334,6 +347,13 @@ def derive_index_action(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         return result("watch", "观察", "0%", "指数一手证据或穿透估值覆盖不足")
     if not preferred:
         return result("watch", "观察", "0%", "尚无通过产品硬门槛的对应ETF")
+    if excessive_premium:
+        return result(
+            "watch",
+            "观察",
+            "0%",
+            f"首选ETF当前溢价{preferred_premium:.2%}超过1%执行硬门槛，等待溢价收敛",
+        )
     if expected is None or margin is None:
         return result("watch", "观察", "0%", "无法可靠计算可投资回报或安全边际")
     if expected < 0.05:
@@ -343,3 +363,105 @@ def derive_index_action(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     if margin <= 0.30:
         return result("trial", "试探建仓", "1%–3%", "达到建仓门槛但安全边际未超过30%")
     return result("accumulate", "逐步加仓", "3%–8%", "达到10%回报与30%以上安全边际")
+
+
+def diff_index_snapshots(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict[str, Any]:
+    """Compare index thesis, preferred implementation ETF, and execution quality."""
+
+    paths = {
+        "index_name": ("index_profile", "name"),
+        "index_provider": ("index_profile", "provider"),
+        "selection_rules": ("index_methodology", "selection_rules"),
+        "weighting": ("index_methodology", "weighting"),
+        "rebalance_frequency": ("index_methodology", "rebalance_frequency"),
+        "single_constituent_cap": ("index_methodology", "single_constituent_cap"),
+        "annual_turnover": ("index_methodology", "annual_turnover"),
+        "holdings_count": ("holdings", "count"),
+        "top10_weight": ("holdings", "top10_weight"),
+        "aggregate_pe": ("valuation", "lookthrough", "aggregate_pe"),
+        "earnings_growth": ("valuation", "lookthrough", "earnings_growth"),
+        "dividend_yield": ("valuation", "lookthrough", "dividend_yield"),
+        "score": ("score", "total"),
+        "expected_return": ("valuation", "scenarios", "base", "expected_return_annualized"),
+        "preferred_etf": ("etf_recommendation", "preferred_code"),
+        "preferred_expense_ratio": ("etf_recommendation", "preferred", "product", "expense_ratio"),
+        "preferred_tracking_error": ("etf_recommendation", "preferred", "implementation", "tracking_error"),
+        "preferred_bid_ask_spread": ("etf_recommendation", "preferred", "implementation", "bid_ask_spread"),
+        "preferred_average_turnover": ("etf_recommendation", "preferred", "implementation", "average_turnover"),
+        "preferred_premium_discount": ("etf_recommendation", "preferred", "implementation", "premium_discount"),
+    }
+
+    def get_path(obj: Mapping[str, Any], path: Sequence[str]) -> Any:
+        current: Any = obj
+        for key in path:
+            if not isinstance(current, Mapping):
+                return None
+            current = current.get(key)
+        return current
+
+    changes: dict[str, Any] = {}
+    for name, path in paths.items():
+        before, after = get_path(old, path), get_path(new, path)
+        if before != after:
+            before_num, after_num = number(before), number(after)
+            changes[name] = {
+                "old": before,
+                "new": after,
+                "delta": after_num - before_num
+                if before_num is not None and after_num is not None
+                else None,
+            }
+
+    def holding_signature(snapshot: Mapping[str, Any]) -> list[tuple[str, float | None]]:
+        return [
+            (
+                str(item.get("code") or item.get("ticker") or item.get("name") or ""),
+                number(item.get("weight")),
+            )
+            for item in snapshot.get("holdings", {}).get("items", [])
+        ]
+
+    old_holdings, new_holdings = holding_signature(old), holding_signature(new)
+    if old_holdings != new_holdings:
+        changes["holdings_composition"] = {"old": old_holdings, "new": new_holdings, "delta": None}
+
+    old_code = str(old.get("index_profile", {}).get("code") or "")
+    new_code = str(new.get("index_profile", {}).get("code") or "")
+    if old_code and new_code and old_code != new_code:
+        return {"status": "invalidated", "label": "失效", "changes": changes, "reason": "指数代码发生变化"}
+    new_gates = new.get("hard_gates", {})
+    if new_gates.get("out_of_scope") or new_gates.get("structural_defect"):
+        return {"status": "invalidated", "label": "失效", "changes": changes, "reason": "指数范围或结构性硬门槛失效"}
+
+    score_delta = number(changes.get("score", {}).get("delta")) or 0.0
+    return_delta = number(changes.get("expected_return", {}).get("delta")) or 0.0
+    concentration_delta = number(changes.get("top10_weight", {}).get("delta")) or 0.0
+    expense_delta = number(changes.get("preferred_expense_ratio", {}).get("delta")) or 0.0
+    tracking_delta = number(changes.get("preferred_tracking_error", {}).get("delta")) or 0.0
+    premium_before = number(get_path(old, paths["preferred_premium_discount"]))
+    premium_after = number(get_path(new, paths["preferred_premium_discount"]))
+    premium_crossed = bool(
+        premium_after is not None
+        and premium_after > EXCESSIVE_PREMIUM_THRESHOLD
+        and (premium_before is None or premium_before <= EXCESSIVE_PREMIUM_THRESHOLD)
+    )
+    method_changed = any(
+        key in changes for key in ("selection_rules", "weighting", "rebalance_frequency")
+    )
+    preferred_lost = bool(get_path(old, paths["preferred_etf"]) and not get_path(new, paths["preferred_etf"]))
+    if (
+        score_delta <= -10
+        or return_delta <= -0.03
+        or concentration_delta >= 0.10
+        or expense_delta >= 0.002
+        or tracking_delta >= 0.01
+        or premium_crossed
+        or preferred_lost
+        or method_changed
+    ):
+        status, label = "weakened", "弱化"
+    elif score_delta >= 10 or return_delta >= 0.03 or concentration_delta <= -0.10:
+        status, label = "improved", "增强"
+    else:
+        status, label = "unchanged", "未变"
+    return {"status": status, "label": label, "changes": changes, "reason": "指数论文与ETF实施关键指标变化判定"}

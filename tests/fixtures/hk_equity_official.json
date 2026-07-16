@@ -13,5 +13,5 @@
     "base": {"earnings_growth": 0.04, "target_multiple": 14, "dividend_yield": 0.035, "tracking_drag": 0.001},
     "bull": {"earnings_growth": 0.07, "target_multiple": 17, "dividend_yield": 0.035, "tracking_drag": 0.001}
   }},
-  "sources": [{"name": "Fixture HK manager KFS", "tier": "primary", "url": "https://example.com/hk", "retrieved_at": "2026-07-15", "fields": ["product", "holdings", "methodology"]}]
+  "sources": [{"name": "Fixture HK manager KFS", "tier": "primary", "url": "https://www.ishares.com/hk/en/products/284479/ishares-core-hang-seng-index-etf", "retrieved_at": "2026-07-15", "fields": ["product", "holdings", "methodology"]}]
 }

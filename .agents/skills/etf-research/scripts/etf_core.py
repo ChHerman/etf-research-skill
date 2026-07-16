@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Iterable, Mapping, Sequence
 
+from source_policy import verified_primary_source
+
 
 SCHEMA_VERSION = "1.0"
 SCORE_WEIGHTS = {
@@ -21,6 +23,7 @@ SCORE_WEIGHTS = {
     "dividend_sustainability": 10,
     "governance_transparency_risk": 5,
 }
+EXCESSIVE_PREMIUM_THRESHOLD = 0.01
 
 
 def clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:
@@ -329,7 +332,9 @@ def score_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             _linear_score(number(snapshot.get("income", {}).get("distribution_coverage")), 0.6, 1.2),
         ]
     )
-    primary_count = sum(1 for source in snapshot.get("sources", []) if source.get("tier") == "primary")
+    primary_count = sum(
+        1 for source in snapshot.get("sources", []) if verified_primary_source(source)
+    )
     components["governance_transparency_risk"] = _average(
         [
             _linear_score(float(primary_count), 0, 3),
@@ -366,6 +371,10 @@ def derive_action(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         gates.get("severe_tracking_anomaly")
         or (tracking_error is not None and tracking_error > 0.05)
     )
+    premium = number(snapshot.get("implementation", {}).get("premium_discount"))
+    excessive_premium = bool(
+        premium is not None and premium > EXCESSIVE_PREMIUM_THRESHOLD
+    )
     confidence = snapshot.get("confidence", {}).get("valuation", "low")
     base = snapshot.get("valuation", {}).get("scenarios", {}).get("base") or {}
     expected = number(base.get("expected_return_annualized"))
@@ -383,6 +392,7 @@ def derive_action(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             and not out_of_scope
             and not gates.get("structural_defect")
             and not severe_tracking
+            and not excessive_premium
         )
         price_band = {
             "trial_max_local": fair_base * 0.80 if can_price else None,
@@ -406,6 +416,13 @@ def derive_action(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         return result("avoid", "回避/退出", "0%", "结构性硬门槛未通过")
     if severe_tracking:
         return result("watch", "观察", "0%", "跟踪误差异常，须解释并验证产品执行质量")
+    if excessive_premium:
+        return result(
+            "watch",
+            "观察",
+            "0%",
+            f"当前溢价{premium:.2%}超过1%执行硬门槛，等待溢价收敛",
+        )
     if gates.get("missing_primary_source") or confidence == "low":
         return result("watch", "观察", "0%", "一手资料或穿透估值覆盖不足")
     if expected is None or margin is None:
@@ -431,15 +448,33 @@ def deep_merge(base: dict[str, Any], override: Mapping[str, Any]) -> dict[str, A
 
 
 def comparable(snapshots: Sequence[Mapping[str, Any]]) -> tuple[bool, str]:
-    benchmarks = {str(s.get("product", {}).get("benchmark") or "").strip().lower() for s in snapshots}
-    categories = {str(s.get("product", {}).get("category") or "").strip().lower() for s in snapshots}
+    if len(snapshots) < 2:
+        return False, "至少需要两只ETF"
+
+    codes = {
+        str(
+            s.get("product", {}).get("benchmark_code")
+            or s.get("index_methodology", {}).get("benchmark_code")
+            or ""
+        ).strip().casefold()
+        for s in snapshots
+    }
+    codes.discard("")
+    if len(codes) == 1 and all(
+        s.get("product", {}).get("benchmark_code")
+        or s.get("index_methodology", {}).get("benchmark_code")
+        for s in snapshots
+    ):
+        return True, "已验证跟踪同一基准代码"
+
+    benchmarks = {
+        " ".join(str(s.get("product", {}).get("benchmark") or "").casefold().split())
+        for s in snapshots
+    }
     benchmarks.discard("")
-    categories.discard("")
-    if len(benchmarks) == 1 and benchmarks:
-        return True, "跟踪同一基准"
-    if len(categories) == 1 and categories:
-        return True, "属于同一ETF类别"
-    return False, "目标指数或风险暴露不同，只能按适用场景比较"
+    if len(benchmarks) == 1 and all(s.get("product", {}).get("benchmark") for s in snapshots):
+        return True, "已验证跟踪同一基准全称"
+    return False, "未验证为同一指数；类别相同也只能按适用场景比较"
 
 
 def diff_snapshots(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict[str, Any]:
@@ -543,6 +578,7 @@ def base_snapshot(ticker: str, market: str, report_currency: str) -> dict[str, A
             "out_of_scope": False,
             "structural_defect": False,
             "severe_tracking_anomaly": False,
+            "excessive_premium": False,
             "missing_primary_source": True,
             "thesis_invalidated": False,
         },

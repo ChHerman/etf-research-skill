@@ -55,7 +55,7 @@ CLI允许用`--official-data`合并一个JSON对象。最小合格示例：
     {
       "name": "Issuer factsheet",
       "tier": "primary",
-      "url": "https://example.com/factsheet",
+      "url": "https://investor.vanguard.com/investment-products/etfs/profile/voo",
       "retrieved_at": "2026-07-15",
       "fields": ["expense ratio", "AUM", "holdings"]
     }
@@ -64,6 +64,8 @@ CLI允许用`--official-data`合并一个JSON对象。最小合格示例：
 ```
 
 小数百分比均用decimal：`0.10` 表示10%，`0.0003` 表示3bps。不得将只有URL、但并未检查内容的条目标成primary。
+
+`primary`来源还必须使用`scripts/source_policy.py`注册的官方HTTPS域名。未注册域名不会被当成一手证据；先人工核对并扩展注册表，不得为了让验证通过而把聚合站或任意域名加入白名单。
 
 ## 持仓字段
 
@@ -108,13 +110,13 @@ related_etfs, etf_recommendation, score, action, confidence,
 hard_gates, sources, audit
 ```
 
-`instrument.type`固定为`equity_index`。`related_etfs[]`至少支持：
+官方覆盖文件必须显式提供`instrument.type: equity_index`，并将`leveraged`与`inverse`设为`false`；CLI不会再自动覆盖错误的债券、商品、杠杆或反向指数类型。`related_etfs[]`至少支持：
 
 ```text
 code, name, listed, exact_benchmark, benchmark_code, instrument,
 product, market, implementation, sources
 ```
 
-其中`product`记录`expense_ratio`, `aum`, `replication_method`；`implementation`记录`tracking_error`, `tracking_difference`, `bid_ask_spread`, `average_turnover`。`sources`必须分别证明标的指数与产品费率。只有通过硬门槛的候选才能写入`etf_recommendation.preferred`。
+其中`product`记录`expense_ratio`, `aum`, `replication_method`；`implementation`记录`tracking_error`, `tracking_difference`, `bid_ask_spread`, `average_turnover`, `premium_discount`。`sources`必须分别证明标的指数与产品费率。只有通过硬门槛的候选才能写入`etf_recommendation.preferred`。正溢价超过`0.01`时，`action.rating`只能是`watch`或`avoid`，且`action.price_band`全部为`null`。
 
 `industry_analysis`记录增长空间、渗透率、竞争格局、供应链位置、议价能力与周期性；宽基指数可改为分析经济结构与行业分散，不能用空泛宏观叙事代替证据。

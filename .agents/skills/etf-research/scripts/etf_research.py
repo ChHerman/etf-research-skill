@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from etf_core import (
+    EXCESSIVE_PREMIUM_THRESHOLD,
     SCHEMA_VERSION,
     SCORE_WEIGHTS,
     ScenarioInput,
@@ -32,11 +33,19 @@ from index_core import (
     base_index_snapshot,
     candidate_primary_evidence_complete,
     derive_index_action,
+    diff_index_snapshots,
     index_primary_evidence_complete,
     rank_related_etfs,
     score_index,
 )
 from providers import collect_akshare, collect_yfinance, detect_market
+from source_policy import (
+    FUND_EVIDENCE_ROLES,
+    INDEX_EVIDENCE_ROLES,
+    auditable_source,
+    primary_verification_problem,
+    verified_primary_source,
+)
 
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
@@ -142,32 +151,41 @@ def merge_overlay(snapshot: dict[str, Any], overlay: Mapping[str, Any]) -> dict[
 
 
 def _source_is_auditable(source: Mapping[str, Any]) -> bool:
-    return bool(
-        source.get("name")
-        and str(source.get("url") or "").startswith(("https://", "http://"))
-        and source.get("retrieved_at")
-        and isinstance(source.get("fields"), list)
-        and source.get("fields")
-    )
+    return auditable_source(source)
 
 
 def _primary_evidence_complete(snapshot: Mapping[str, Any]) -> bool:
-    primary_sources = [
+    fund_sources = [
         source
         for source in snapshot.get("sources", [])
         if isinstance(source, Mapping)
-        and source.get("tier") == "primary"
-        and _source_is_auditable(source)
+        and verified_primary_source(source, FUND_EVIDENCE_ROLES)
     ]
-    fields_text = " ".join(
+    index_sources = [
+        source
+        for source in snapshot.get("sources", [])
+        if isinstance(source, Mapping)
+        and verified_primary_source(source, INDEX_EVIDENCE_ROLES | FUND_EVIDENCE_ROLES)
+    ]
+    fund_fields = " ".join(
         str(field).lower()
-        for source in primary_sources
+        for source in fund_sources
         for field in source.get("fields", [])
     )
-    has_fund_evidence = any(token in fields_text for token in ("product", "holding", "fee", "aum", "fund"))
-    has_index_evidence = any(token in fields_text for token in ("methodology", "index", "benchmark"))
+    index_fields = " ".join(
+        str(field).lower()
+        for source in index_sources
+        for field in source.get("fields", [])
+    )
+    has_fund_evidence = any(
+        token in fund_fields for token in ("product", "holding", "fee", "aum", "fund", "基金", "费率")
+    )
+    has_index_evidence = any(
+        token in index_fields for token in ("methodology", "index", "benchmark", "编制", "标的指数")
+    )
     return bool(
-        primary_sources
+        fund_sources
+        and index_sources
         and has_fund_evidence
         and has_index_evidence
         and snapshot.get("index_methodology", {}).get("methodology_transparent") is True
@@ -178,7 +196,7 @@ def _normalize_official_sources(snapshot: dict[str, Any]) -> None:
     primary_sources = [
         source
         for source in snapshot.get("sources", [])
-        if source.get("tier") == "primary" and _source_is_auditable(source)
+        if verified_primary_source(source)
     ]
     fields_text = " ".join(
         str(field).lower()
@@ -200,6 +218,15 @@ def _normalize_official_sources(snapshot: dict[str, Any]) -> None:
     if primary_sources and not (has_fund_evidence and has_index_evidence):
         snapshot.setdefault("audit", {}).setdefault("warnings", []).append(
             "Primary-source records do not cover both fund/product evidence and index methodology."
+        )
+    unverified = [
+        primary_verification_problem(source)
+        for source in snapshot.get("sources", [])
+        if isinstance(source, Mapping) and primary_verification_problem(source)
+    ]
+    if unverified:
+        snapshot.setdefault("audit", {}).setdefault("warnings", []).append(
+            "Primary labels were not trusted because provenance checks failed: " + "; ".join(unverified)
         )
 
 
@@ -359,6 +386,10 @@ def build_snapshot(
     snapshot.setdefault("hard_gates", {})["severe_tracking_anomaly"] = bool(
         tracking_error is not None and tracking_error > 0.05
     )
+    premium = number(snapshot.get("implementation", {}).get("premium_discount"))
+    snapshot["hard_gates"]["excessive_premium"] = bool(
+        premium is not None and premium > EXCESSIVE_PREMIUM_THRESHOLD
+    )
     snapshot["score"] = score_snapshot(snapshot)
     snapshot["action"] = derive_action(snapshot)
     return snapshot
@@ -394,11 +425,23 @@ def build_index_snapshot(
         raise ValueError(
             "index research requires --official-data built from an index-provider methodology/factsheet and verified ETF product sources"
         )
+    overlay = load_json(official_data)
+    instrument = overlay.get("instrument", {})
+    if (
+        instrument.get("type") != "equity_index"
+        or instrument.get("leveraged")
+        or instrument.get("inverse")
+    ):
+        raise ValueError(
+            "official index overlay must explicitly classify instrument.type as non-leveraged equity_index"
+        )
+    overlay_code = str(overlay.get("index_profile", {}).get("code") or "").upper()
+    if overlay_code and overlay_code != code.upper():
+        raise ValueError(f"official overlay index code {overlay_code} does not match requested code {code.upper()}")
     market = detect_index_market(code, market_arg)
     snapshot = base_index_snapshot(code.upper(), market, report_currency.upper())
     snapshot["metadata"]["generated_at"] = datetime.now(timezone.utc).isoformat()
-    snapshot = merge_overlay(snapshot, load_json(official_data))
-    snapshot["instrument"] = {"type": "equity_index", "leveraged": False, "inverse": False}
+    snapshot = merge_overlay(snapshot, overlay)
     snapshot.setdefault("index_profile", {})["code"] = code.upper()
     snapshot.setdefault("hard_gates", {})["missing_primary_source"] = not index_primary_evidence_complete(snapshot)
     snapshot["hard_gates"]["opaque_methodology"] = not bool(
@@ -410,6 +453,10 @@ def build_index_snapshot(
     ) < 0.60
     snapshot["etf_recommendation"] = rank_related_etfs(snapshot)
     preferred = snapshot["etf_recommendation"].get("preferred") or {}
+    preferred_premium = number(preferred.get("implementation", {}).get("premium_discount"))
+    snapshot["hard_gates"]["excessive_premium"] = bool(
+        preferred_premium is not None and preferred_premium > EXCESSIVE_PREMIUM_THRESHOLD
+    )
     expense = number(preferred.get("product", {}).get("expense_ratio"))
     _calculate_scenarios(snapshot, expense_override=expense)
     snapshot["score"] = score_index(snapshot)
@@ -668,13 +715,14 @@ def _index_score_rows(snapshot: Mapping[str, Any]) -> str:
 def _candidate_rows(snapshot: Mapping[str, Any]) -> str:
     candidates = snapshot.get("etf_recommendation", {}).get("candidates", []) or []
     if not candidates:
-        return "| 暂无合格候选 | — | — | — | — | — | — | — |"
+        return "| 暂无合格候选 | — | — | — | — | — | — | — | — |"
     return "\n".join(
         f"| {item.get('code', '')} | {item.get('name', '')} | "
         f"{fmt(item.get('product', {}).get('expense_ratio'), 'pct')} | "
         f"{fmt(item.get('product', {}).get('aum'), 'money')} | "
         f"{fmt(item.get('implementation', {}).get('tracking_error'), 'pct')} | "
         f"{fmt(item.get('implementation', {}).get('bid_ask_spread'), 'pct')} | "
+        f"{fmt(item.get('implementation', {}).get('premium_discount'), 'pct')} | "
         f"{fmt(item.get('score', {}).get('total'), 'score')} | {item.get('status', '')} |"
         for item in candidates
     )
@@ -729,6 +777,7 @@ def render_index_report(snapshot: Mapping[str, Any]) -> str:
         "{{level}}": fmt(snapshot.get("market", {}).get("price"), "money"),
         "{{confidence}}": str(snapshot.get("confidence", {}).get("overall") or "low"),
         "{{warnings}}": "\n".join(f"- {item}" for item in warnings) or "- 无",
+        "{{update_section}}": _update_section(snapshot),
         "{{universe}}": str(methodology.get("universe") or "暂无可靠数据"),
         "{{selection_rules}}": str(methodology.get("selection_rules") or "暂无可靠数据"),
         "{{weighting}}": str(methodology.get("weighting") or "暂无可靠数据"),
@@ -838,6 +887,18 @@ def validate_index_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     for index, source in enumerate(snapshot.get("sources", [])):
         if not isinstance(source, Mapping) or not _source_is_auditable(source):
             errors.append(f"sources[{index}] lacks auditable name/url/retrieved_at/fields")
+        elif problem := primary_verification_problem(source):
+            errors.append(f"sources[{index}] {problem}")
+    for candidate_index, candidate in enumerate(snapshot.get("related_etfs", []) or []):
+        for source_index, source in enumerate(candidate.get("sources", []) or []):
+            if not isinstance(source, Mapping) or not _source_is_auditable(source):
+                errors.append(
+                    f"related_etfs[{candidate_index}].sources[{source_index}] lacks auditable name/url/retrieved_at/fields"
+                )
+            elif problem := primary_verification_problem(source):
+                errors.append(
+                    f"related_etfs[{candidate_index}].sources[{source_index}] {problem}"
+                )
     primary = index_primary_evidence_complete(snapshot)
     action = snapshot.get("action", {}).get("rating")
     price_band = snapshot.get("action", {}).get("price_band") or {}
@@ -868,6 +929,16 @@ def validate_index_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             errors.append("preferred ETF is not an eligible ranked candidate")
         if str(snapshot.get("action", {}).get("implementation_etf") or "") != str(preferred_code):
             errors.append("action implementation ETF is inconsistent with preferred ETF")
+        preferred_premium = number(preferred.get("implementation", {}).get("premium_discount"))
+        excessive_premium = bool(
+            preferred_premium is not None and preferred_premium > EXCESSIVE_PREMIUM_THRESHOLD
+        )
+        if excessive_premium and action not in {"watch", "avoid", None}:
+            errors.append("ETF premium above 1% cannot produce an index buy action")
+        if excessive_premium and any(number(value) is not None for value in price_band.values()):
+            errors.append("ETF premium above 1% cannot expose an index action price band")
+        if excessive_premium != bool(snapshot.get("hard_gates", {}).get("excessive_premium")):
+            errors.append("hard_gates.excessive_premium is inconsistent with preferred ETF premium")
     elif action in {"trial", "accumulate"}:
         errors.append("a buy action requires a qualified implementation ETF")
     for conflict in snapshot.get("audit", {}).get("field_conflicts", []):
@@ -949,6 +1020,8 @@ def validate_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     for index, source in enumerate(snapshot.get("sources", [])):
         if not isinstance(source, Mapping) or not _source_is_auditable(source):
             errors.append(f"sources[{index}] lacks auditable name/url/retrieved_at/fields")
+        elif problem := primary_verification_problem(source):
+            errors.append(f"sources[{index}] {problem}")
     primary = _primary_evidence_complete(snapshot)
     if not primary and action not in {"watch", "avoid", None}:
         errors.append("missing primary source cannot produce a buy/trim action")
@@ -964,6 +1037,16 @@ def validate_snapshot(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     )
     if severe_tracking and action not in {"watch", "avoid", None}:
         errors.append("severe tracking anomaly cannot produce a buy/trim action")
+    premium = number(snapshot.get("implementation", {}).get("premium_discount"))
+    excessive_premium = bool(
+        premium is not None and premium > EXCESSIVE_PREMIUM_THRESHOLD
+    )
+    if excessive_premium and action not in {"watch", "avoid", None}:
+        errors.append("premium above 1% cannot produce a buy/trim action")
+    if excessive_premium and any(number(value) is not None for value in price_band.values()):
+        errors.append("premium above 1% cannot expose precise action prices")
+    if excessive_premium != bool(snapshot.get("hard_gates", {}).get("excessive_premium")):
+        errors.append("hard_gates.excessive_premium is inconsistent with implementation premium")
     instrument = snapshot.get("instrument", {})
     out_of_scope = (
         instrument.get("type") != "equity_etf"
@@ -1002,14 +1085,23 @@ def find_latest_snapshot(output_root: Path, ticker: str) -> Path | None:
     return max(files, key=lambda path: path.stat().st_mtime) if files else None
 
 
+def find_latest_index_snapshot(output_root: Path, code: str) -> Path | None:
+    folder = output_root / "data" / "snapshots" / "indices" / safe_slug(code.upper())
+    files = sorted(folder.glob("*.json")) if folder.exists() else []
+    return max(files, key=lambda path: path.stat().st_mtime) if files else None
+
+
 def run_index(args: argparse.Namespace) -> int:
     snapshot = build_index_snapshot(
         args.code, args.market, args.report_currency, args.official_data
     )
     output_root = Path(args.output_root).resolve()
+    verdict = validate_index_snapshot(snapshot)
+    if not verdict["valid"]:
+        print(json.dumps({"snapshot": None, "report": None, "validation": verdict}, ensure_ascii=False, indent=2))
+        return 2
     json_path = write_index_json(snapshot, output_root)
     report_path = write_index_report(snapshot, output_root)
-    verdict = validate_index_snapshot(snapshot)
     print(
         json.dumps(
             {
@@ -1051,9 +1143,12 @@ def run_research(args: argparse.Namespace) -> int:
         print(json.dumps(scope_error, ensure_ascii=False, indent=2), file=sys.stderr)
         return 3
     output_root = Path(args.output_root).resolve()
+    verdict = validate_snapshot(snapshot)
+    if not verdict["valid"]:
+        print(json.dumps({"snapshot": None, "report": None, "validation": verdict}, ensure_ascii=False, indent=2))
+        return 2
     json_path = write_json(snapshot, output_root)
     report_path = write_report(snapshot, output_root)
-    verdict = validate_snapshot(snapshot)
     print(json.dumps({"snapshot": str(json_path), "report": str(report_path), "validation": verdict}, ensure_ascii=False, indent=2))
     return 0 if verdict["valid"] else 2
 
@@ -1086,6 +1181,7 @@ def _comparison_report(snapshots: Sequence[Mapping[str, Any]]) -> str:
                 "structural_defect",
                 "severe_tracking_anomaly",
                 "thesis_invalidated",
+                "excessive_premium",
             )
         )
         gate_failed = gate_failed or not _primary_evidence_complete(snapshot)
@@ -1127,7 +1223,7 @@ def _comparison_report(snapshots: Sequence[Mapping[str, Any]]) -> str:
 
 ## 判断规则
 
-- 只有跟踪相同基准或属于同一目标类别时才排出首选。
+- 只有验证为跟踪同一基准代码或同一法律全称时才排出首选；类别相同不够。
 - 总分不能绕过一手资料、持仓覆盖率和结构性硬门槛。
 - 目标不同时，仅列适用场景，不将差异暴露误解为产品优劣。
 """
@@ -1159,22 +1255,75 @@ def run_compare(args: argparse.Namespace) -> int:
         if scope_error:
             print(json.dumps(dict(scope_error, ticker=ticker), ensure_ascii=False, indent=2), file=sys.stderr)
             return 3
-        write_json(snapshot, output_root)
         snapshots.append(snapshot)
+    validations = [validate_snapshot(snapshot) for snapshot in snapshots]
+    if not all(item["valid"] for item in validations):
+        print(json.dumps({"report": None, "validations": validations}, ensure_ascii=False, indent=2))
+        return 2
+    for snapshot in snapshots:
+        write_json(snapshot, output_root)
     folder = output_root / "reports" / "comparisons"
     folder.mkdir(parents=True, exist_ok=True)
     slug = "-vs-".join(safe_slug(str(item["metadata"]["ticker"])) for item in snapshots)
     path = unique_path(folder / f"{slug}-ETF比较报告-{date.today():%Y%m%d}.md")
     path.write_text(_comparison_report(snapshots), encoding="utf-8")
-    validations = [validate_snapshot(snapshot) for snapshot in snapshots]
     print(json.dumps({"report": str(path), "validations": validations}, ensure_ascii=False, indent=2))
     return 0 if all(item["valid"] for item in validations) else 2
 
 
 def run_update(args: argparse.Namespace) -> int:
     output_root = Path(args.output_root).resolve()
-    previous_path = Path(args.previous).resolve() if args.previous else find_latest_snapshot(output_root, args.ticker)
+    official_hint = load_json(args.official_data) if args.official_data else {}
+    explicit_previous = Path(args.previous).resolve() if args.previous else None
+    previous_hint = load_json(explicit_previous) if explicit_previous else {}
+    official_is_index = bool(
+        official_hint.get("instrument", {}).get("type") == "equity_index"
+        or official_hint.get("metadata", {}).get("identifier_type") == "index"
+    )
+    previous_is_index = bool(
+        previous_hint.get("instrument", {}).get("type") == "equity_index"
+        or previous_hint.get("metadata", {}).get("identifier_type") == "index"
+    )
+    is_index = args.instrument == "index" or (
+        args.instrument == "auto"
+        and (official_is_index or previous_is_index or looks_like_index_identifier(args.ticker))
+    )
+    previous_path = explicit_previous or (
+        find_latest_index_snapshot(output_root, args.ticker)
+        if is_index
+        else find_latest_snapshot(output_root, args.ticker)
+    )
     previous = load_json(previous_path) if previous_path else None
+    if is_index:
+        snapshot = build_index_snapshot(
+            args.ticker, args.market, args.report_currency, args.official_data
+        )
+        snapshot["update"] = (
+            diff_index_snapshots(previous, snapshot)
+            if previous
+            else {"status": "new", "label": "首次研究", "changes": {}, "reason": "未找到历史指数快照"}
+        )
+        verdict = validate_index_snapshot(snapshot)
+        if not verdict["valid"]:
+            print(
+                json.dumps(
+                    {"previous": str(previous_path) if previous_path else None, "snapshot": None, "report": None, "thesis_drift": snapshot["update"], "validation": verdict},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 2
+        json_path = write_index_json(snapshot, output_root)
+        report_path = write_index_report(snapshot, output_root)
+        print(
+            json.dumps(
+                {"previous": str(previous_path) if previous_path else None, "snapshot": str(json_path), "report": str(report_path), "thesis_drift": snapshot["update"], "validation": verdict},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
     snapshot = build_snapshot(
         args.ticker, args.market, args.report_currency, args.official_data, args.lookthrough_limit
     )
@@ -1187,9 +1336,18 @@ def run_update(args: argparse.Namespace) -> int:
         if previous
         else {"status": "new", "label": "首次研究", "changes": {}, "reason": "未找到历史快照"}
     )
+    verdict = validate_snapshot(snapshot)
+    if not verdict["valid"]:
+        print(
+            json.dumps(
+                {"previous": str(previous_path) if previous_path else None, "snapshot": None, "report": None, "thesis_drift": snapshot["update"], "validation": verdict},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 2
     json_path = write_json(snapshot, output_root)
     report_path = write_report(snapshot, output_root)
-    verdict = validate_snapshot(snapshot)
     print(
         json.dumps(
             {
@@ -1242,8 +1400,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     add_common(compare)
     compare.set_defaults(func=run_compare)
 
-    update = subparsers.add_parser("update", help="refresh one ETF and compare with its prior snapshot")
+    update = subparsers.add_parser("update", help="refresh one ETF or equity index and compare with its prior snapshot")
     update.add_argument("--ticker", required=True)
+    update.add_argument("--instrument", default="auto", choices=["auto", "etf", "index"])
     update.add_argument("--official-data")
     update.add_argument("--previous", help="specific prior snapshot; defaults to latest saved snapshot")
     add_common(update)

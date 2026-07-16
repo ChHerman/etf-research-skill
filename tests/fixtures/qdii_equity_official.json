@@ -12,5 +12,5 @@
     "base": {"earnings_growth": 0.08, "target_multiple": 21, "dividend_yield": 0.01, "tracking_drag": 0.015},
     "bull": {"earnings_growth": 0.12, "target_multiple": 25, "dividend_yield": 0.01, "tracking_drag": 0.01}
   }},
-  "sources": [{"name": "Fixture QDII prospectus", "tier": "primary", "url": "https://example.com/qdii", "retrieved_at": "2026-07-15", "fields": ["product", "holdings", "methodology"]}]
+  "sources": [{"name": "Fixture QDII prospectus", "tier": "primary", "url": "https://www.efunds.com.cn/fund/513050.shtml", "retrieved_at": "2026-07-15", "fields": ["product", "holdings", "methodology"]}]
 }

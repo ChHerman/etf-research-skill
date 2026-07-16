@@ -37,7 +37,7 @@ Support broad, sector, thematic, dividend, value, quality, and other equity indi
 4. For index mode, discover listed ETFs claiming to track the index and verify each benchmark against issuer/exchange primary material. Search both the exact code and full index name; do not recommend by name similarity.
 5. Cross-check market/product fields with a second independent source. Explain every difference above 1%; never fill a gap with an estimate presented as fact.
 6. Create a JSON overlay following [snapshot-schema.md](references/snapshot-schema.md). Put verified candidates in `related_etfs`; set `exact_benchmark: true` only after checking the benchmark code or full legal name.
-7. Set `tier: primary` only for issuer, index-provider, exchange, or regulatory material actually inspected.
+7. Set `tier: primary` only for issuer, index-provider, exchange, or regulatory material actually inspected. The URL must use HTTPS on a recognized official domain; an arbitrary hostname plus a self-declared `primary` label never satisfies a hard gate.
 8. Run the relevant command from this skill directory. Install [requirements.txt](scripts/requirements.txt) into an isolated environment if imports are missing; never silently alter the user's global Python.
 9. Inspect the generated snapshot and report. Rerun with corrected official data if validation reports an error.
 10. Verify that every recommendation follows the confidence gates and that the report distinguishes verified facts, calculations, inferences, implementation recommendations, and investment actions.
@@ -60,6 +60,10 @@ python scripts/etf_research.py compare \
 python scripts/etf_research.py update \
   --ticker VOO --market auto --official-data /path/to/VOO.json
 
+python scripts/etf_research.py update \
+  --ticker 931139 --instrument index --market auto \
+  --official-data /path/to/931139-index-and-etfs.json
+
 python scripts/etf_research.py validate --snapshot /path/to/snapshot.json
 ```
 
@@ -73,15 +77,16 @@ The CLI writes dated, non-overwriting ETF artifacts under `reports/` and `data/s
 - Require explicit bear/base/bull assumptions. If target multiples or growth assumptions are absent, leave scenario valuation blank.
 - Keep the fixed 100-point weights: valuation/return 30, quality/growth 25, index/diversification 15, cost/tracking/liquidity 15, dividend 10, governance/transparency/risk 5.
 - Treat hard gates as dominant over total score. A high score cannot override opaque methodology, structural defects, missing primary evidence, or inadequate coverage.
+- Treat a positive ETF premium above 1% as an execution hard gate: cap the action at `观察`, set the reference position to 0%, and omit precise ETF price bands until the premium contracts.
 - Apply the action hurdles exactly: 10% expected annualized return; 20% margin of safety to start; above 30% to add. Reduce only when prospective return falls below 5% or price exceeds the fair-value ceiling; exit only on thesis or product invalidation.
 - For index mode, score index attractiveness separately from ETF implementation quality. Rank only exact-tracking, listed, non-leveraged equity ETFs with auditable issuer/exchange sources.
 - Recommend the best implementation ETF even when the index action is `观察`, but state clearly that product preference is not a buy recommendation. Do not produce an ETF price band without medium/high index valuation confidence and a qualified ETF candidate.
 
 ## Comparison and update rules
 
-- Name a preferred ETF only when objectives are comparable by benchmark or category. Otherwise provide use cases instead of a fake winner.
+- Name a preferred ETF only when the benchmark code or verified legal benchmark name is identical. Category labels such as `Large Blend` are not enough; otherwise provide use cases instead of a fake winner.
 - Show local-currency and CNY results. Keep tax results pre-tax unless the user supplies a tax assumption; use sensitivity ranges, not assumed residency.
-- In update mode, compare benchmark rules, fees, holdings, concentration, valuation, growth, dividend, AUM, liquidity, tracking, score, and expected return. Label the thesis `增强`, `未变`, `弱化`, or `失效`.
+- In update mode, compare benchmark rules, fees, holdings, concentration, valuation, growth, dividend, AUM, liquidity, tracking, premium/discount, preferred ETF, score, and expected return. Label the thesis `增强`, `未变`, `弱化`, or `失效`.
 
 ## Release checks
 

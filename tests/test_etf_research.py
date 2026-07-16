@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import copy
+import contextlib
+import io
 import json
 import math
 import sys
@@ -35,12 +37,14 @@ from etf_research import (  # noqa: E402
     build_index_snapshot,
     looks_like_index_identifier,
     merge_overlay,
+    main,
     render_index_report,
     render_report,
     validate_index_snapshot,
     validate_snapshot,
 )
-from index_core import base_index_snapshot, rank_related_etfs  # noqa: E402
+from index_core import base_index_snapshot, diff_index_snapshots, rank_related_etfs  # noqa: E402
+from source_policy import verified_primary_source  # noqa: E402
 from providers import _expense_decimal, _instrument_scope, _iso_date, detect_market, yfinance_symbol  # noqa: E402
 
 
@@ -61,6 +65,9 @@ def prepared_snapshot(name: str = "us_equity_official.json") -> dict:
     ) or not snapshot["index_methodology"].get("methodology_transparent")
     _effective_lookthrough(snapshot)
     _calculate_scenarios(snapshot)
+    snapshot["hard_gates"]["excessive_premium"] = bool(
+        (snapshot.get("implementation", {}).get("premium_discount") or 0) > 0.01
+    )
     snapshot["score"] = score_snapshot(snapshot)
     snapshot["action"] = derive_action(snapshot)
     return snapshot
@@ -159,6 +166,23 @@ class ScenarioAndActionTests(unittest.TestCase):
         action = derive_action(snapshot)
         self.assertEqual(action["rating"], "watch")
         self.assertIsNone(action["price_band"]["trial_max_local"])
+
+    def test_premium_above_one_percent_caps_action_and_price_band(self) -> None:
+        snapshot = prepared_snapshot()
+        snapshot["confidence"]["valuation"] = "high"
+        snapshot["hard_gates"].update(
+            {"missing_primary_source": False, "excessive_premium": True}
+        )
+        snapshot["implementation"]["premium_discount"] = 0.0373
+        snapshot["valuation"]["scenarios"]["base"].update(
+            {"expected_return_annualized": 0.12, "safety_margin": 0.31}
+        )
+        action = derive_action(snapshot)
+        snapshot["action"] = action
+        self.assertEqual(action["rating"], "watch")
+        self.assertIn("溢价", action["reason"])
+        self.assertIsNone(action["price_band"]["trial_max_local"])
+        self.assertTrue(validate_snapshot(snapshot)["valid"])
 
 
 class RiskAndScoringTests(unittest.TestCase):
@@ -275,6 +299,23 @@ class ProviderAndSchemaTests(unittest.TestCase):
         verdict = validate_snapshot(snapshot)
         self.assertFalse(verdict["valid"])
 
+    def test_arbitrary_domain_cannot_self_declare_primary(self) -> None:
+        evil = {
+            "name": "Fake issuer",
+            "tier": "primary",
+            "url": "https://evil.test/factsheet.pdf",
+            "retrieved_at": "2026-07-16",
+            "fields": ["product", "fee", "benchmark index", "methodology"],
+        }
+        self.assertFalse(verified_primary_source(evil))
+        snapshot = prepared_snapshot()
+        snapshot["sources"] = [evil]
+        snapshot["hard_gates"]["missing_primary_source"] = True
+        snapshot["action"] = derive_action(snapshot)
+        verdict = validate_snapshot(snapshot)
+        self.assertFalse(verdict["valid"])
+        self.assertTrue(any("unrecognized official" in item for item in verdict["errors"]))
+
 
 class ComparisonAndUpdateTests(unittest.TestCase):
     def test_same_benchmark_is_comparable(self) -> None:
@@ -286,6 +327,13 @@ class ComparisonAndUpdateTests(unittest.TestCase):
     def test_different_objectives_have_no_forced_winner(self) -> None:
         one = prepared_snapshot()
         two = prepared_snapshot("hk_equity_official.json")
+        self.assertFalse(comparable([one, two])[0])
+
+    def test_same_category_but_different_benchmarks_is_not_comparable(self) -> None:
+        one = prepared_snapshot()
+        two = copy.deepcopy(one)
+        one["product"].update({"category": "Large Blend", "benchmark": "Index A"})
+        two["product"].update({"category": "Large Blend", "benchmark": "Index B"})
         self.assertFalse(comparable([one, two])[0])
 
     def test_comparison_winner_cannot_bypass_hard_gates(self) -> None:
@@ -373,6 +421,54 @@ class IndexResearchTests(unittest.TestCase):
         self.assertIsNone(result["preferred_code"])
         self.assertFalse(result["candidates"][0]["eligible"])
 
+    def test_fake_primary_candidate_source_cannot_be_recommended(self) -> None:
+        snapshot = base_index_snapshot("931139", "CN", "CNY")
+        snapshot["index_profile"]["name"] = "Test Index"
+        snapshot["related_etfs"] = [
+            {
+                "code": "FAKE",
+                "listed": True,
+                "exact_benchmark": True,
+                "benchmark_code": "931139",
+                "instrument": {"type": "equity_etf", "leveraged": False, "inverse": False},
+                "product": {"expense_ratio": 0.001},
+                "implementation": {},
+                "sources": [
+                    {
+                        "name": "Fake issuer",
+                        "tier": "primary",
+                        "url": "https://evil.test/product",
+                        "retrieved_at": "2026-07-16",
+                        "fields": ["product", "benchmark index", "fee"],
+                    }
+                ],
+            }
+        ]
+        result = rank_related_etfs(snapshot)
+        self.assertIsNone(result["preferred_code"])
+        self.assertFalse(result["candidates"][0]["eligible"])
+
+    def test_index_premium_gate_blocks_buy_price_band(self) -> None:
+        overlay = fixture("index_931139_official.json")
+        overlay["related_etfs"][0]["implementation"]["premium_discount"] = 0.0373
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "index.json"
+            path.write_text(json.dumps(overlay, ensure_ascii=False), encoding="utf-8")
+            snapshot = build_index_snapshot("931139", "auto", "CNY", path)
+        self.assertEqual(snapshot["action"]["rating"], "watch")
+        self.assertIn("溢价", snapshot["action"]["reason"])
+        self.assertIsNone(snapshot["action"]["price_band"]["trial_max_local"])
+        self.assertTrue(validate_index_snapshot(snapshot)["valid"])
+
+    def test_non_equity_index_overlay_is_rejected(self) -> None:
+        overlay = fixture("index_931139_official.json")
+        overlay["instrument"]["type"] = "bond_index"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bond.json"
+            path.write_text(json.dumps(overlay, ensure_ascii=False), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                build_index_snapshot("931139", "auto", "CNY", path)
+
     def test_index_validation_rejects_tampered_preferred_etf(self) -> None:
         snapshot = build_index_snapshot(
             "931139", "auto", "CNY", FIXTURES / "index_931139_official.json"
@@ -395,6 +491,59 @@ class IndexResearchTests(unittest.TestCase):
         self.assertEqual(diff_snapshots(old, new)["status"], "weakened")
         new["product"]["benchmark"] = "New Index"
         self.assertEqual(diff_snapshots(old, new)["status"], "invalidated")
+
+    def test_index_thesis_drift_detects_premium_and_method_changes(self) -> None:
+        old = build_index_snapshot(
+            "931139", "auto", "CNY", FIXTURES / "index_931139_official.json"
+        )
+        new = copy.deepcopy(old)
+        new["etf_recommendation"]["preferred"]["implementation"]["premium_discount"] = 0.02
+        self.assertEqual(diff_index_snapshots(old, new)["status"], "weakened")
+        changed = copy.deepcopy(old)
+        changed["index_methodology"]["weighting"] = "equal weight"
+        self.assertEqual(diff_index_snapshots(old, changed)["status"], "weakened")
+
+    def test_update_command_supports_index_and_writes_index_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with contextlib.redirect_stdout(io.StringIO()):
+                result = main(
+                    [
+                        "update",
+                        "--ticker",
+                        "931139",
+                        "--instrument",
+                        "index",
+                        "--official-data",
+                        str(FIXTURES / "index_931139_official.json"),
+                        "--output-root",
+                        tmp,
+                    ]
+                )
+            self.assertEqual(result, 0)
+            self.assertTrue(list((Path(tmp) / "data" / "snapshots" / "indices" / "931139").glob("*.json")))
+            self.assertTrue(list((Path(tmp) / "reports" / "indices" / "931139").glob("*.md")))
+
+    def test_invalid_index_is_validated_before_artifacts_are_written(self) -> None:
+        overlay = fixture("index_931139_official.json")
+        overlay["sources"][0]["url"] = "https://evil.test/index.pdf"
+        with tempfile.TemporaryDirectory() as tmp:
+            overlay_path = Path(tmp) / "invalid-index.json"
+            overlay_path.write_text(json.dumps(overlay, ensure_ascii=False), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                result = main(
+                    [
+                        "index",
+                        "--code",
+                        "931139",
+                        "--official-data",
+                        str(overlay_path),
+                        "--output-root",
+                        tmp,
+                    ]
+                )
+            self.assertEqual(result, 2)
+            self.assertFalse((Path(tmp) / "data" / "snapshots" / "indices").exists())
+            self.assertFalse((Path(tmp) / "reports" / "indices").exists())
 
     def test_cross_market_fixtures_prepare(self) -> None:
         for name in (

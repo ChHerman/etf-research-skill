@@ -38,11 +38,11 @@
     }
   },
   "sources": [
-    {"name": "Fixture issuer factsheet", "tier": "primary", "url": "https://example.com/issuer", "retrieved_at": "2026-07-15", "fields": ["fees", "holdings"]},
-    {"name": "Fixture index methodology", "tier": "primary", "url": "https://example.com/index", "retrieved_at": "2026-07-15", "fields": ["methodology"]}
+    {"name": "Fixture issuer factsheet", "tier": "primary", "url": "https://investor.vanguard.com/investment-products/etfs/profile/voo", "retrieved_at": "2026-07-15", "fields": ["fees", "holdings"]},
+    {"name": "Fixture index methodology", "tier": "primary", "url": "https://www.spglobal.com/spdji/en/indices/equity/sp-500/", "retrieved_at": "2026-07-15", "fields": ["methodology"]}
   ],
   "audit": {
-    "warnings": ["TEST FIXTURE ONLY: frozen values and example.com sources are not investment evidence."],
+    "warnings": ["TEST FIXTURE ONLY: frozen values and source-shaped official domains are not investment evidence."],
     "field_conflicts": [
       {"field": "market.price", "explanation": "The frozen fixture intentionally replaces the live quote for deterministic workflow testing; never use this fixture for investment decisions."},
       {"field": "product.aum", "explanation": "The frozen fixture intentionally replaces live AUM for deterministic workflow testing; never use this fixture for investment decisions."},

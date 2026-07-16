@@ -13,5 +13,5 @@
     "base": {"earnings_growth": 0.05, "target_multiple": 14, "dividend_yield": 0.025, "tracking_drag": 0.001},
     "bull": {"earnings_growth": 0.08, "target_multiple": 17, "dividend_yield": 0.025, "tracking_drag": 0.001}
   }},
-  "sources": [{"name": "Fixture fund prospectus", "tier": "primary", "url": "https://example.com/cn", "retrieved_at": "2026-07-15", "fields": ["product", "holdings", "methodology"]}]
+  "sources": [{"name": "Fixture fund prospectus", "tier": "primary", "url": "https://www.efunds.com.cn/fund/510310.shtml", "retrieved_at": "2026-07-15", "fields": ["product", "holdings", "methodology"]}]
 }

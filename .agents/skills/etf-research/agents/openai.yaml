@@ -1,0 +1,4 @@
+interface:
+  display_name: "ETF & Index Value Research"
+  short_description: "跨美港A股的指数与ETF价值研究、估值、比较及对应产品推荐"
+  default_prompt: "Use $etf-research to analyze equity index 931139 and recommend the best exact-tracking ETF."

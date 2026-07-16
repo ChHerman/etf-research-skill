@@ -1,0 +1,130 @@
+{
+  "instrument": {"type": "equity_index", "leveraged": false, "inverse": false},
+  "index_profile": {
+    "code": "931139",
+    "name": "中证消费50指数",
+    "provider": "中证指数有限公司",
+    "currency": "CNY",
+    "base_date": "2004-12-31",
+    "launch_date": "2019-03-20"
+  },
+  "market": {
+    "price": 1000,
+    "currency": "CNY",
+    "fx_to_cny": 1.0,
+    "as_of": "2026-07-15"
+  },
+  "index_methodology": {
+    "methodology_transparent": true,
+    "universe": "中证全指样本空间中的可选消费与主要消费证券，排除乘用车及零部件",
+    "selection_rules": "按规模与经营质量筛选50只龙头证券；本文件仅用于流程测试，正式研究须重取最新编制方案",
+    "weighting": "自由流通市值与质量筛选相结合",
+    "rebalance_frequency": "semiannual",
+    "single_constituent_cap": 0.10,
+    "annual_turnover": 0.20
+  },
+  "holdings": {
+    "count": 50,
+    "top10_weight": 0.62,
+    "coverage": 0.80,
+    "as_of": "2025-09-30",
+    "items": []
+  },
+  "exposures": {
+    "sectors": {"主要消费": 0.70, "可选消费": 0.30},
+    "countries": {"中国": 1.0},
+    "currencies": {"CNY": 1.0}
+  },
+  "industry_analysis": {
+    "growth_runway": "消费总量增长放缓，长期回报更依赖品牌集中度提升、渠道效率和人均消费升级。",
+    "penetration": "成熟品类渗透率较高，应分品类验证高端化与结构升级空间。",
+    "competitive_landscape": "龙头企业拥有品牌与渠道优势，但平台渠道、白牌和新消费品牌持续压缩部分品类利润。",
+    "supply_chain_position": "多数成分处于消费供应链下游，核心变量是品牌、渠道控制和存货管理。",
+    "bargaining_power": "头部品牌通常具有一定提价能力，但需求疲弱时提价可能损害销量。",
+    "cyclicality": "必选消费偏防御，可选消费受居民收入、地产周期和消费信心影响更大。"
+  },
+  "valuation": {
+    "lookthrough": {
+      "aggregate_pe": 17.16,
+      "aggregate_pb": 3.86,
+      "earnings_yield": 0.058275,
+      "dividend_yield": 0.0369,
+      "valuation_coverage": 1.0,
+      "metric_coverage": {"earnings_yield": 1.0},
+      "method": "index-provider aggregate; negative-earnings treatment not independently reconstructed"
+    },
+    "scenario_assumptions": {
+      "bear": {"earnings_growth": 0.01, "target_multiple": 14, "dividend_yield": 0.0369, "tracking_drag": 0.015, "fx_change_annualized": 0.0},
+      "base": {"earnings_growth": 0.05, "target_multiple": 17, "dividend_yield": 0.0369, "tracking_drag": 0.008, "fx_change_annualized": 0.0},
+      "bull": {"earnings_growth": 0.09, "target_multiple": 20, "dividend_yield": 0.0369, "tracking_drag": 0.004, "fx_change_annualized": 0.0}
+    }
+  },
+  "risk": {
+    "annualized_volatility": 0.2258,
+    "maximum_drawdown": -0.45
+  },
+  "related_etfs": [
+    {
+      "code": "515650",
+      "name": "富国中证消费50ETF",
+      "market_name": "SSE",
+      "listed": true,
+      "exact_benchmark": true,
+      "benchmark_code": "931139",
+      "instrument": {"type": "equity_etf", "leveraged": false, "inverse": false},
+      "product": {
+        "issuer": "富国基金管理有限公司",
+        "expense_ratio": 0.006,
+        "aum": 1996497008.81,
+        "replication_method": "full replication"
+      },
+      "market": {"price": 1.20, "currency": "CNY", "fx_to_cny": 1.0},
+      "implementation": {
+        "tracking_error": 0.012,
+        "tracking_difference": -0.008,
+        "bid_ask_spread": 0.002,
+        "average_turnover": 50000000
+      },
+      "sources": [
+        {
+          "name": "上交所基金产品资料概要",
+          "tier": "primary",
+          "url": "https://www.sse.com.cn/disclosure/fund/announcement/c/new/2025-03-21/515650_20250321_MBL6.pdf",
+          "retrieved_at": "2026-07-15",
+          "fields": ["product", "benchmark index", "fee", "tracking target"]
+        }
+      ]
+    },
+    {
+      "code": "TEST01",
+      "name": "非精确跟踪测试产品",
+      "listed": true,
+      "exact_benchmark": false,
+      "benchmark_code": "OTHER",
+      "instrument": {"type": "equity_etf", "leveraged": false, "inverse": false},
+      "product": {"expense_ratio": 0.001},
+      "implementation": {},
+      "sources": []
+    }
+  ],
+  "sources": [
+    {
+      "name": "中证消费50指数事实表",
+      "tier": "primary",
+      "url": "https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/indices/detail/files/zh_CN/931139factsheet.pdf",
+      "retrieved_at": "2026-07-15",
+      "fields": ["index methodology", "constituent count", "valuation", "rebalance"]
+    }
+  ],
+  "audit": {
+    "warnings": [
+      "TEST FIXTURE ONLY: index level, ETF market fields, tracking and turnover are synthetic; refresh all fields before an investment decision.",
+      "Index-provider aggregate valuation was not reconstructed constituent by constituent, so confidence is capped by the stated 80% coverage."
+    ],
+    "field_conflicts": []
+  },
+  "where_i_might_be_wrong": [
+    "测试夹具不代表2026-07-15的真实指数点位或ETF交易数据。",
+    "指数公司聚合PE的亏损成分处理口径尚未逐项复核。"
+  ]
+}

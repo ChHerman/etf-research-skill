@@ -1,0 +1,389 @@
+{
+  "metadata": {
+    "data_cutoff": "2026-07-15"
+  },
+  "instrument": {
+    "type": "equity_index",
+    "leveraged": false,
+    "inverse": false
+  },
+  "index_profile": {
+    "code": "931139",
+    "name": "中证消费50指数",
+    "name_en": "CSI Consumer 50 Index",
+    "provider": "中证指数有限公司",
+    "currency": "CNY",
+    "base_date": "2004-12-31",
+    "launch_date": "2019-03-20"
+  },
+  "market": {
+    "price": 13291.45,
+    "currency": "CNY",
+    "fx_to_cny": 1.0,
+    "as_of": "2026-07-14"
+  },
+  "index_methodology": {
+    "methodology_transparent": true,
+    "universe": "中证全指样本空间中的可选消费与主要消费行业证券，排除乘用车及其零部件。",
+    "selection_rules": "在样本空间内，分别按过去一年日均总市值、过去一年营业收入、过去一年ROE和过去一年毛利率排名，对四项排名等权求平均；再按中证三级行业候选数量分配50个样本名额。",
+    "weighting": "以自由流通市值为基础并设置权重因子；单一成分权重不超过15%，前五大成分合计不超过60%。",
+    "rebalance_frequency": "semiannual",
+    "single_constituent_cap": 0.15,
+    "top5_cap": 0.60,
+    "annual_turnover": null,
+    "rebalance_timing": "每年6月和12月第二个星期五的下一交易日"
+  },
+  "holdings": {
+    "count": 50,
+    "top10_weight": 0.7364,
+    "coverage": 1.0,
+    "as_of": "2026-06-30",
+    "items": [
+      {"code": "600519", "name": "贵州茅台", "weight": 0.1489},
+      {"code": "000333", "name": "美的集团", "weight": 0.1446},
+      {"code": "000651", "name": "格力电器", "weight": 0.1029},
+      {"code": "600887", "name": "伊利股份", "weight": 0.0928},
+      {"code": "002714", "name": "牧原股份", "weight": 0.0585},
+      {"code": "600690", "name": "海尔智家", "weight": 0.0469},
+      {"code": "300498", "name": "温氏股份", "weight": 0.0402},
+      {"code": "000568", "name": "泸州老窖", "weight": 0.0350},
+      {"code": "603288", "name": "海天味业", "weight": 0.0339},
+      {"code": "600809", "name": "山西汾酒", "weight": 0.0327}
+    ]
+  },
+  "exposures": {
+    "sectors": {
+      "主要消费": 0.557,
+      "可选消费": 0.443
+    },
+    "countries": {
+      "中国": 1.0
+    },
+    "currencies": {
+      "CNY": 1.0
+    }
+  },
+  "industry_analysis": {
+    "growth_runway": "长期空间来自居民实际收入增长、农村消费追赶、品牌集中度提升和家电龙头出海；但2026年上半年社会消费品零售总额仅增长1.3%，居民人均消费支出实际增长2.7%，基准情景不应假设高增长。",
+    "penetration": "白酒、乳制品和传统大家电已属成熟品类，增量更依赖高端化、更新需求、渠道效率与海外份额，而非低渗透率红利；指数对服务消费覆盖很少。",
+    "competitive_landscape": "家电呈寡头竞争并具规模与渠道优势；白酒、调味品和乳制品依赖品牌与渠道，但需求走弱时库存和价格体系会反噬利润；养殖龙头仍受猪周期影响。",
+    "supply_chain_position": "成分多处于消费链下游，品牌、渠道、库存和原材料采购决定利润；家电还受到地产竣工、更新补贴和出口周期影响。",
+    "bargaining_power": "茅台及头部家电龙头具较强议价力，但指数并非全部拥有消费垄断属性；乳制品、养殖和部分食品企业的价格与成本传导能力明显较弱。",
+    "cyclicality": "主要消费占55.7%，但前十大占73.64%，且白酒、家电、养殖均有自身周期；房地产开发投资上半年下降18.0%，对耐用消费仍是逆风。"
+  },
+  "valuation": {
+    "lookthrough": {
+      "aggregate_pe": 16.1825768517,
+      "aggregate_pb": 3.0114596658,
+      "earnings_yield": 0.0617948647,
+      "dividend_yield": 0.0459086341,
+      "valuation_coverage": 0.80,
+      "fcf_yield": null,
+      "earnings_growth": null,
+      "revenue_growth": null,
+      "roe": 0.1860927152,
+      "roic": null,
+      "metric_coverage": {
+        "earnings_yield": 0.80
+      },
+      "method": "中证指数2026-06-30聚合估值按515650单位净值从0.9694变至2026-07-15的1.0389同比例滚动；假设期间每股盈利、净资产和分红口径不变。ROE为PB/PE隐含值。"
+    },
+    "scenario_assumptions": {
+      "bear": {
+        "earnings_growth": -0.02,
+        "target_multiple": 12.0,
+        "dividend_yield": 0.043,
+        "tracking_drag": 0.001,
+        "fx_change_annualized": 0.0
+      },
+      "base": {
+        "earnings_growth": 0.03,
+        "target_multiple": 18.0,
+        "dividend_yield": 0.0459086341,
+        "tracking_drag": 0.001,
+        "fx_change_annualized": 0.0
+      },
+      "bull": {
+        "earnings_growth": 0.06,
+        "target_multiple": 21.0,
+        "dividend_yield": 0.043,
+        "tracking_drag": 0.001,
+        "fx_change_annualized": 0.0
+      }
+    }
+  },
+  "growth_quality": {
+    "earnings_growth": null,
+    "revenue_growth": null,
+    "roe": 0.1860927152,
+    "roic": null
+  },
+  "income": {
+    "dividend_yield": 0.0459086341,
+    "dividend_growth_5y": null,
+    "tax_basis": "pre-tax"
+  },
+  "risk": {
+    "annualized_volatility": 0.2057,
+    "maximum_drawdown": -0.5848,
+    "volatility_as_of": "2026-06-30",
+    "volatility_window": "5y annualized",
+    "drawdown_method": "secondary estimate from historical high"
+  },
+  "related_etfs": [
+    {
+      "code": "515650",
+      "name": "富国中证消费50ETF",
+      "market_name": "SSE",
+      "listed": true,
+      "exact_benchmark": true,
+      "benchmark_code": "931139",
+      "benchmark_name": "中证消费50指数",
+      "benchmark_name_verified": true,
+      "instrument": {"type": "equity_etf", "leveraged": false, "inverse": false},
+      "product": {
+        "issuer": "富国基金管理有限公司",
+        "expense_ratio": 0.006,
+        "management_fee": 0.005,
+        "custody_fee": 0.001,
+        "aum": 3506292680.92,
+        "aum_as_of": "2026-03-31",
+        "replication_method": "full replication"
+      },
+      "market": {
+        "price": 1.039,
+        "nav": 1.0389,
+        "premium_discount": 0.0000962557,
+        "currency": "CNY",
+        "fx_to_cny": 1.0,
+        "as_of": "2026-07-15"
+      },
+      "implementation": {
+        "tracking_error": 0.0107,
+        "tracking_difference": null,
+        "bid_ask_spread": 0.0009633911,
+        "average_turnover": 54882000.0,
+        "average_turnover_window": "20 trading days",
+        "quote_turnover": 84399000.0
+      },
+      "sources": [
+        {
+          "name": "富国中证消费50ETF招募说明书更新（2026年第1号）",
+          "tier": "primary",
+          "url": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/fund/announcement/c/new/2026-06-09/515650_20260609_PTQH.pdf",
+          "retrieved_at": "2026-07-15",
+          "fields": ["fund product", "benchmark index 931139", "fee", "full replication", "tracking target"]
+        },
+        {
+          "name": "富国中证消费50ETF 2026年第一季度报告",
+          "tier": "primary",
+          "url": "https://www.fullgoal.com.cn/wbs-file/fund_report/20260422/CN_50100000_515650_FB030010_20260004.pdf",
+          "retrieved_at": "2026-07-15",
+          "fields": ["fund AUM", "holdings", "NAV performance"]
+        },
+        {
+          "name": "富国基金产品页",
+          "tier": "primary",
+          "url": "https://www.fullgoal.com.cn/fundDetail/515650/index.html",
+          "retrieved_at": "2026-07-15",
+          "fields": ["fund NAV", "holdings", "fund documents"]
+        },
+        {
+          "name": "东方财富基金页与新浪行情接口",
+          "tier": "secondary",
+          "url": "https://fund.eastmoney.com/515650.html",
+          "retrieved_at": "2026-07-15",
+          "fields": ["tracking error", "market quote", "bid ask", "20d turnover"]
+        }
+      ]
+    },
+    {
+      "code": "159798",
+      "name": "易方达中证消费50ETF",
+      "market_name": "SZSE",
+      "listed": true,
+      "exact_benchmark": true,
+      "benchmark_code": "931139",
+      "benchmark_name": "中证消费50指数",
+      "benchmark_name_verified": true,
+      "instrument": {"type": "equity_etf", "leveraged": false, "inverse": false},
+      "product": {
+        "issuer": "易方达基金管理有限公司",
+        "expense_ratio": 0.006,
+        "management_fee": 0.005,
+        "custody_fee": 0.001,
+        "aum": 111000000.0,
+        "aum_as_of": "2026-03-31",
+        "replication_method": "full replication"
+      },
+      "market": {
+        "price": 0.835,
+        "nav": 0.8334,
+        "premium_discount": 0.0019198464,
+        "currency": "CNY",
+        "fx_to_cny": 1.0,
+        "as_of": "2026-07-15"
+      },
+      "implementation": {
+        "tracking_error": 0.0107,
+        "tracking_difference": null,
+        "bid_ask_spread": 0.0011976048,
+        "average_turnover": 13134000.0,
+        "average_turnover_window": "20 trading days",
+        "quote_turnover": 16501000.0
+      },
+      "sources": [
+        {
+          "name": "易方达中证消费50ETF产品页",
+          "tier": "primary",
+          "url": "https://www.efunds.com.cn/fund/159798_org.shtml",
+          "retrieved_at": "2026-07-15",
+          "fields": ["fund product", "benchmark index 931139", "fund NAV", "fee"]
+        },
+        {
+          "name": "易方达中证消费50ETF 2026年第一季度报告",
+          "tier": "primary",
+          "url": "https://cdn.efunds.com.cn/owch/data/bulletin/20260422/%E6%98%93%E6%96%B9%E8%BE%BE%E4%B8%AD%E8%AF%81%E6%B6%88%E8%B4%B950%E4%BA%A4%E6%98%93%E5%9E%8B%E5%BC%80%E6%94%BE%E5%BC%8F%E6%8C%87%E6%95%B0%E8%AF%81%E5%88%B8%E6%8A%95%E8%B5%84%E5%9F%BA%E9%87%912026%E5%B9%B4%E7%AC%AC1%E5%AD%A3%E5%BA%A6%E6%8A%A5%E5%91%8A.pdf",
+          "retrieved_at": "2026-07-15",
+          "fields": ["fund AUM", "holdings", "tracking"]
+        },
+        {
+          "name": "东方财富基金页与新浪行情接口",
+          "tier": "secondary",
+          "url": "https://fund.eastmoney.com/159798.html",
+          "retrieved_at": "2026-07-15",
+          "fields": ["tracking error", "market quote", "bid ask", "20d turnover"]
+        }
+      ]
+    },
+    {
+      "code": "159670",
+      "name": "国联安中证消费50ETF",
+      "market_name": "SZSE",
+      "listed": true,
+      "exact_benchmark": true,
+      "benchmark_code": "931139",
+      "benchmark_name": "中证消费50指数",
+      "benchmark_name_verified": true,
+      "instrument": {"type": "equity_etf", "leveraged": false, "inverse": false},
+      "product": {
+        "issuer": "国联安基金管理有限公司",
+        "expense_ratio": 0.006,
+        "management_fee": 0.005,
+        "custody_fee": 0.001,
+        "aum": 44000000.0,
+        "aum_as_of": "2026-03-31",
+        "replication_method": "full replication"
+      },
+      "market": {
+        "price": 0.849,
+        "nav": 0.8480,
+        "premium_discount": 0.0011792453,
+        "currency": "CNY",
+        "fx_to_cny": 1.0,
+        "as_of": "2026-07-15"
+      },
+      "implementation": {
+        "tracking_error": 0.0108,
+        "tracking_difference": null,
+        "bid_ask_spread": 0.0023584906,
+        "average_turnover": 2430000.0,
+        "average_turnover_window": "20 trading days",
+        "quote_turnover": 4189000.0
+      },
+      "sources": [
+        {
+          "name": "国联安中证消费50ETF基金产品资料概要更新",
+          "tier": "primary",
+          "url": "https://static.cninfo.com.cn/finalpage/2025-12-01/1224832603.PDF",
+          "retrieved_at": "2026-07-15",
+          "fields": ["fund product", "benchmark index 931139", "fee", "replication"]
+        },
+        {
+          "name": "国联安中证消费50ETF 2026年第一季度报告",
+          "tier": "secondary",
+          "url": "https://notice.10jqka.com.cn/api/pdf/30c6906b51efaee9.pdf",
+          "retrieved_at": "2026-07-15",
+          "fields": ["fund AUM", "holdings", "tracking"]
+        },
+        {
+          "name": "东方财富基金页与新浪行情接口",
+          "tier": "secondary",
+          "url": "https://fund.eastmoney.com/159670.html",
+          "retrieved_at": "2026-07-15",
+          "fields": ["fund NAV", "tracking error", "market quote", "bid ask", "20d turnover"]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "name": "中证消费50指数事实表（2026-06-30）",
+      "tier": "primary",
+      "url": "https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/indices/detail/files/zh_CN/931139factsheet.pdf",
+      "retrieved_at": "2026-07-15",
+      "fields": ["constituents", "holdings", "valuation", "dividend yield", "performance", "volatility"]
+    },
+    {
+      "name": "中证消费50指数编制方案 V1.4",
+      "tier": "primary",
+      "url": "https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/indices/detail/files/zh_CN/20231208180420-931139_Index_Methodology_cn.pdf",
+      "retrieved_at": "2026-07-15",
+      "fields": ["index methodology", "selection rules", "weighting", "rebalance", "constituent caps"]
+    },
+    {
+      "name": "国家统计局：2026年上半年居民收入和消费支出情况",
+      "tier": "primary",
+      "url": "https://www.stats.gov.cn/sj/zxfbhjd/202607/t20260715_1964129.html",
+      "retrieved_at": "2026-07-15",
+      "fields": ["per capita income", "per capita consumption", "category growth"]
+    },
+    {
+      "name": "国家统计局：2026年6月份社会消费品零售总额增长1.0%",
+      "tier": "primary",
+      "url": "https://www.stats.gov.cn/sj/zxfb/202607/t20260715_1964127.html",
+      "retrieved_at": "2026-07-15",
+      "fields": ["retail sales growth", "online retail", "automobile-excluded retail"]
+    },
+    {
+      "name": "国家统计局：2026年上半年全国房地产市场基本情况",
+      "tier": "primary",
+      "url": "https://www.stats.gov.cn/sj/zxfbhjd/202607/t20260715_1964126.html",
+      "retrieved_at": "2026-07-15",
+      "fields": ["real estate investment", "new home sales area", "new home sales value"]
+    },
+    {
+      "name": "东方财富基金历史净值接口：515650",
+      "tier": "secondary",
+      "url": "https://api.fund.eastmoney.com/f10/lsjz?fundCode=515650&pageIndex=1&pageSize=100&startDate=2026-06-29&endDate=2026-07-02",
+      "retrieved_at": "2026-07-15",
+      "fields": ["515650 NAV on 2026-06-30", "valuation roll-forward"]
+    },
+    {
+      "name": "ETF Run：中证消费50指数历史估值与回撤",
+      "tier": "secondary",
+      "url": "https://etf.run/931139",
+      "retrieved_at": "2026-07-15",
+      "fields": ["index level", "historical drawdown estimate"]
+    }
+  ],
+  "audit": {
+    "warnings": [
+      "中证指数事实表的PE、PB和股息率截止2026-06-30；本报告用515650单位净值0.9694至2026-07-15单位净值1.0389的涨幅滚动至当前估值，隐含假设期间每股盈利、净资产和分红口径不变。",
+      "指数公司未在事实表披露负盈利成分处理细节，也未提供逐成分自由现金流、ROIC和增长数据；因此将有效穿透估值覆盖率保守下调至80%，置信度为中等。",
+      "隐含ROE为PB/PE计算值，不是指数公司直接披露的底层加权ROE；不得把它当作成分股ROE的简单平均。",
+      "ETF实时价格、买卖价差、20日成交额和跟踪误差含二级数据源；买卖价差仅是2026-07-15收盘附近快照，实际成交时必须重新检查。",
+      "最大回撤为二级来源按历史高点估算，不是指数公司正式披露的完整回撤序列。",
+      "515650季度报告使用价格指数作为业绩基准，基金相对基准的历史超额包含股息再投资影响，不能解释为主动管理alpha。",
+      "159670的一手产品资料较另外两只候选旧，且规模接近小微产品边界；推荐排序对其证据与流动性采取保守处理。"
+    ],
+    "field_conflicts": []
+  },
+  "where_i_might_be_wrong": [
+    "18倍目标PE可能仍偏高；若居民消费和白酒价格体系长期走弱，或龙头ROE、毛利率均值回归，低PE会变成价值陷阱。",
+    "4.59%的滚动股息率可能包含周期高点分红；养殖利润和部分高股息不可简单外推五年。",
+    "指数前十大占73.64%、前四大占48.92%，50只成分并没有带来博格式的充分分散，个别白酒与家电龙头会主导回报。",
+    "指数覆盖传统商品消费多、服务消费少；即使服务消费复苏，指数也可能无法充分受益。",
+    "ETF规模、价差与跟踪误差会变化，当前首选只代表本次取数时点的实施质量。"
+  ]
+}

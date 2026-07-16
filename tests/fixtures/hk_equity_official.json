@@ -1,0 +1,17 @@
+{
+  "product": {"name": "Fixture Hong Kong ETF", "issuer": "Fixture HK Manager", "category": "Hong Kong Large Blend", "benchmark": "Fixture Hang Seng Index", "aum": 10000000000, "expense_ratio": 0.0005, "replication_method": "full replication"},
+  "index_methodology": {"methodology_transparent": true, "weighting": "free-float market capitalization", "rebalance_frequency": "quarterly", "annual_turnover": 0.08},
+  "holdings": {"as_of": "2026-07-14", "count": 3, "coverage": 1.0, "top10_weight": 1.0, "items": [
+    {"ticker": "1.HK", "name": "HK One", "weight": 0.40, "earnings_yield": 0.07, "book_to_price": 0.40, "fcf_yield": 0.06, "dividend_yield": 0.035, "earnings_growth": 0.05, "revenue_growth": 0.04, "roe": 0.15, "roic": 0.11},
+    {"ticker": "2.HK", "name": "HK Two", "weight": 0.35, "earnings_yield": 0.08, "book_to_price": 0.50, "fcf_yield": 0.07, "dividend_yield": 0.04, "earnings_growth": 0.04, "revenue_growth": 0.03, "roe": 0.14, "roic": 0.10},
+    {"ticker": "3.HK", "name": "HK Three", "weight": 0.25, "earnings_yield": 0.06, "book_to_price": 0.35, "fcf_yield": 0.05, "dividend_yield": 0.03, "earnings_growth": 0.06, "revenue_growth": 0.05, "roe": 0.16, "roic": 0.12}
+  ]},
+  "market": {"price": 20, "currency": "HKD", "price_cny": 18.4, "fx_to_cny": 0.92},
+  "implementation": {"bid_ask_spread": 0.0008, "tracking_error": 0.004, "premium_discount": 0.001},
+  "valuation": {"scenario_assumptions": {
+    "bear": {"earnings_growth": 0.00, "target_multiple": 10, "dividend_yield": 0.035, "tracking_drag": 0.002},
+    "base": {"earnings_growth": 0.04, "target_multiple": 14, "dividend_yield": 0.035, "tracking_drag": 0.001},
+    "bull": {"earnings_growth": 0.07, "target_multiple": 17, "dividend_yield": 0.035, "tracking_drag": 0.001}
+  }},
+  "sources": [{"name": "Fixture HK manager KFS", "tier": "primary", "url": "https://www.ishares.com/hk/en/products/284479/ishares-core-hang-seng-index-etf", "retrieved_at": "2026-07-15", "fields": ["product", "holdings", "methodology"]}]
+}
